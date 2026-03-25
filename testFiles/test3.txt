@@ -1,0 +1,14 @@
+li r1,5
+li r2,6
+beq r1,r2,1
+
+li r3,7
+li r4,7
+beq r3,r4,1
+
+li r5,9
+li r6,8
+bne r5,r6,2
+
+b 1
+li r7,3

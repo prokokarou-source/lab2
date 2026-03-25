@@ -1,0 +1,355 @@
+LIBRARY ieee;
+USE ieee.std_logic_1164.ALL;
+USE ieee.numeric_std.ALL;
+
+ENTITY ALU_Tb IS
+END ALU_Tb;
+
+ARCHITECTURE behavior OF ALU_Tb IS
+ 
+    COMPONENT ALU
+    PORT(
+         A      : IN  std_logic_vector(31 downto 0);
+         B      : IN  std_logic_vector(31 downto 0);
+         Op     : IN  std_logic_vector(3 downto 0);
+         Output : OUT std_logic_vector(31 downto 0);
+         Zero   : OUT std_logic;
+         Cout   : OUT std_logic;
+         Ovf    : OUT std_logic
+    );
+    END COMPONENT;
+
+   -- Inputs
+   signal A      : std_logic_vector(31 downto 0) := (others => '0');
+   signal B      : std_logic_vector(31 downto 0) := (others => '0');
+   signal Op     : std_logic_vector(3 downto 0)  := (others => '0');
+
+   -- Outputs
+   signal Output : std_logic_vector(31 downto 0);
+   signal Zero   : std_logic;
+   signal Cout   : std_logic;
+   signal Ovf    : std_logic;
+
+   -- Μετατροπή 4-bit nibble σε hex χαρακτήρα
+   function nibble_to_hex(n : std_logic_vector(3 downto 0)) return character is
+   begin
+      case n is
+         when "0000" => return '0';
+         when "0001" => return '1';
+         when "0010" => return '2';
+         when "0011" => return '3';
+         when "0100" => return '4';
+         when "0101" => return '5';
+         when "0110" => return '6';
+         when "0111" => return '7';
+         when "1000" => return '8';
+         when "1001" => return '9';
+         when "1010" => return 'A';
+         when "1011" => return 'B';
+         when "1100" => return 'C';
+         when "1101" => return 'D';
+         when "1110" => return 'E';
+         when "1111" => return 'F';
+         when others => return 'X';
+      end case;
+   end function;
+
+   -- Μετατροπή std_logic_vector σε hex string
+   function to_hex_string(slv : std_logic_vector(31 downto 0)) return string is
+      variable result : string(1 to 8);
+   begin
+      result(1) := nibble_to_hex(slv(31 downto 28));
+      result(2) := nibble_to_hex(slv(27 downto 24));
+      result(3) := nibble_to_hex(slv(23 downto 20));
+      result(4) := nibble_to_hex(slv(19 downto 16));
+      result(5) := nibble_to_hex(slv(15 downto 12));
+      result(6) := nibble_to_hex(slv(11 downto 8));
+      result(7) := nibble_to_hex(slv(7 downto 4));
+      result(8) := nibble_to_hex(slv(3 downto 0));
+      return result;
+   end function;
+
+BEGIN
+ 
+   -- Instantiate UUT
+   uut: ALU
+   PORT MAP (
+      A      => A,
+      B      => B,
+      Op     => Op,
+      Output => Output,
+      Zero   => Zero,
+      Cout   => Cout,
+      Ovf    => Ovf
+   );
+
+   -- Stimulus process
+   stim_proc: process
+   begin
+
+      wait for 100 ns;
+
+      ----------------------------------------------------------------
+      -- 1. Απλή Πρόσθεση: 1 + 2 = 3
+      ----------------------------------------------------------------
+      Op <= "0000";
+      A  <= x"00000001";
+      B  <= x"00000002";
+      wait for 100 ns;
+
+      report "ADD: A=" & to_hex_string(A) &
+             " B=" & to_hex_string(B) &
+             " OUT=" & to_hex_string(Output) &
+             " Z=" & std_logic'image(Zero) &
+             " C=" & std_logic'image(Cout) &
+             " V=" & std_logic'image(Ovf);
+
+      assert Output = x"00000003" report "ADD failed: wrong Output" severity error;
+      assert Zero   = '0'         report "ADD failed: wrong Zero"   severity error;
+      assert Cout   = '0'         report "ADD failed: wrong Cout"   severity error;
+      assert Ovf    = '0'         report "ADD failed: wrong Ovf"    severity error;
+
+      ----------------------------------------------------------------
+      -- 2. Υπερχείλιση Πρόσθεσης: 7FFFFFFF + 1 = 80000000
+      ----------------------------------------------------------------
+      Op <= "0000";
+      A  <= x"7FFFFFFF";
+      B  <= x"00000001";
+      wait for 100 ns;
+
+      report "ADD Positive Overflow: A=" & to_hex_string(A) &
+             " B=" & to_hex_string(B) &
+             " OUT=" & to_hex_string(Output) &
+             " Z=" & std_logic'image(Zero) &
+             " C=" & std_logic'image(Cout) &
+             " V=" & std_logic'image(Ovf);
+
+      assert Output = x"80000000" report "ADD Positive Overflow failed: wrong Output" severity error;
+      assert Zero   = '0'         report "ADD Positive Overflow failed: wrong Zero"   severity error;
+      assert Cout   = '0'         report "ADD Positive Overflow failed: wrong Cout"   severity error;
+      assert Ovf    = '1'         report "ADD Positive Overflow failed: wrong Ovf"    severity error;
+
+      ----------------------------------------------------------------
+      -- 3. Συνδυασμός Υπερχείλισης και Κρατουμένου
+      -- 80000000 + FFFFFFFF = 7FFFFFFF, Cout=1, Ovf=1
+      ----------------------------------------------------------------
+      Op <= "0000";
+      A  <= x"80000000";
+      B  <= x"FFFFFFFF";
+      wait for 100 ns;
+
+      report "ADD Overflow + Carry: A=" & to_hex_string(A) &
+             " B=" & to_hex_string(B) &
+             " OUT=" & to_hex_string(Output) &
+             " Z=" & std_logic'image(Zero) &
+             " C=" & std_logic'image(Cout) &
+             " V=" & std_logic'image(Ovf);
+
+      assert Output = x"7FFFFFFF" report "ADD Overflow + Carry failed: wrong Output" severity error;
+      assert Zero   = '0'         report "ADD Overflow + Carry failed: wrong Zero"   severity error;
+      assert Cout   = '1'         report "ADD Overflow + Carry failed: wrong Cout"   severity error;
+      assert Ovf    = '1'         report "ADD Overflow + Carry failed: wrong Ovf"    severity error;
+
+      ----------------------------------------------------------------
+      -- 4. Αφαίρεση με Μηδενισμό: 1 - 1 = 0
+      ----------------------------------------------------------------
+      Op <= "0001";
+      A  <= x"00000001";
+      B  <= x"00000001";
+      wait for 100 ns;
+
+      report "SUB Zero Result: A=" & to_hex_string(A) &
+             " B=" & to_hex_string(B) &
+             " OUT=" & to_hex_string(Output) &
+             " Z=" & std_logic'image(Zero) &
+             " C=" & std_logic'image(Cout) &
+             " V=" & std_logic'image(Ovf);
+
+      assert Output = x"00000000" report "SUB Zero Result failed: wrong Output" severity error;
+      assert Zero   = '1'         report "SUB Zero Result failed: wrong Zero"   severity error;
+
+      ----------------------------------------------------------------
+      -- 5. Υπερχείλιση Αφαίρεσης: 7FFFFFFF - FFFFFFFF = 80000000
+      ----------------------------------------------------------------
+      Op <= "0001";
+      A  <= x"7FFFFFFF";
+      B  <= x"FFFFFFFF";
+      wait for 100 ns;
+
+      report "SUB Overflow: A=" & to_hex_string(A) &
+             " B=" & to_hex_string(B) &
+             " OUT=" & to_hex_string(Output) &
+             " Z=" & std_logic'image(Zero) &
+             " C=" & std_logic'image(Cout) &
+             " V=" & std_logic'image(Ovf);
+
+      assert Output = x"80000000" report "SUB Overflow failed: wrong Output" severity error;
+      assert Zero   = '0'         report "SUB Overflow failed: wrong Zero"   severity error;
+      assert Ovf    = '1'         report "SUB Overflow failed: wrong Ovf"    severity error;
+
+      ----------------------------------------------------------------
+      -- 6. Λογικό AND: 1 AND 2 = 0
+      ----------------------------------------------------------------
+      Op <= "0010";
+      A  <= x"00000001";
+      B  <= x"00000002";
+      wait for 100 ns;
+
+      report "AND: A=" & to_hex_string(A) &
+             " B=" & to_hex_string(B) &
+             " OUT=" & to_hex_string(Output) &
+             " Z=" & std_logic'image(Zero) &
+             " C=" & std_logic'image(Cout) &
+             " V=" & std_logic'image(Ovf);
+
+      assert Output = x"00000000" report "AND failed: wrong Output" severity error;
+      assert Zero   = '1'         report "AND failed: wrong Zero"   severity error;
+      assert Cout   = '0'         report "AND failed: wrong Cout"   severity error;
+      assert Ovf    = '0'         report "AND failed: wrong Ovf"    severity error;
+
+      ----------------------------------------------------------------
+      -- 7. Λογικό OR: 3 OR 1 = 3
+      ----------------------------------------------------------------
+      Op <= "0011";
+      A  <= x"00000003";
+      B  <= x"00000001";
+      wait for 100 ns;
+
+      report "OR: A=" & to_hex_string(A) &
+             " B=" & to_hex_string(B) &
+             " OUT=" & to_hex_string(Output) &
+             " Z=" & std_logic'image(Zero) &
+             " C=" & std_logic'image(Cout) &
+             " V=" & std_logic'image(Ovf);
+
+      assert Output = x"00000003" report "OR failed: wrong Output" severity error;
+      assert Zero   = '0'         report "OR failed: wrong Zero"   severity error;
+      assert Cout   = '0'         report "OR failed: wrong Cout"   severity error;
+      assert Ovf    = '0'         report "OR failed: wrong Ovf"    severity error;
+
+      ----------------------------------------------------------------
+      -- 8. Λογικό NOT: NOT 00000000 = FFFFFFFF
+      ----------------------------------------------------------------
+      Op <= "0100";
+      A  <= x"00000000";
+      B  <= x"00000000";
+      wait for 100 ns;
+
+      report "NOT: A=" & to_hex_string(A) &
+             " B=" & to_hex_string(B) &
+             " OUT=" & to_hex_string(Output) &
+             " Z=" & std_logic'image(Zero) &
+             " C=" & std_logic'image(Cout) &
+             " V=" & std_logic'image(Ovf);
+
+      assert Output = x"FFFFFFFF" report "NOT failed: wrong Output" severity error;
+      assert Zero   = '0'         report "NOT failed: wrong Zero"   severity error;
+      assert Cout   = '0'         report "NOT failed: wrong Cout"   severity error;
+      assert Ovf    = '0'         report "NOT failed: wrong Ovf"    severity error;
+
+      ----------------------------------------------------------------
+      -- 9. Arithmetic Shift Right: 80000000 >> 1 = C0000000
+      ----------------------------------------------------------------
+      Op <= "1000";
+      A  <= x"80000000";
+      B  <= x"00000000";
+      wait for 100 ns;
+
+      report "ASR: A=" & to_hex_string(A) &
+             " B=" & to_hex_string(B) &
+             " OUT=" & to_hex_string(Output) &
+             " Z=" & std_logic'image(Zero) &
+             " C=" & std_logic'image(Cout) &
+             " V=" & std_logic'image(Ovf);
+
+      assert Output = x"C0000000" report "ASR failed: wrong Output" severity error;
+      assert Zero   = '0'         report "ASR failed: wrong Zero"   severity error;
+      assert Cout   = '0'         report "ASR failed: wrong Cout"   severity error;
+      assert Ovf    = '0'         report "ASR failed: wrong Ovf"    severity error;
+
+      ----------------------------------------------------------------
+      -- 10. Logical Shift Right: 3 >> 1 = 1
+      ----------------------------------------------------------------
+      Op <= "1001";
+      A  <= x"00000003";
+      B  <= x"00000000";
+      wait for 100 ns;
+
+      report "LSR: A=" & to_hex_string(A) &
+             " B=" & to_hex_string(B) &
+             " OUT=" & to_hex_string(Output) &
+             " Z=" & std_logic'image(Zero) &
+             " C=" & std_logic'image(Cout) &
+             " V=" & std_logic'image(Ovf);
+
+      assert Output = x"00000001" report "LSR failed: wrong Output" severity error;
+      assert Zero   = '0'         report "LSR failed: wrong Zero"   severity error;
+      assert Cout   = '0'         report "LSR failed: wrong Cout"   severity error;
+      assert Ovf    = '0'         report "LSR failed: wrong Ovf"    severity error;
+
+      ----------------------------------------------------------------
+      -- 11. Logical Shift Left: 1 << 1 = 2
+      ----------------------------------------------------------------
+      Op <= "1010";
+      A  <= x"00000001";
+      B  <= x"00000000";
+      wait for 100 ns;
+
+      report "LSL: A=" & to_hex_string(A) &
+             " B=" & to_hex_string(B) &
+             " OUT=" & to_hex_string(Output) &
+             " Z=" & std_logic'image(Zero) &
+             " C=" & std_logic'image(Cout) &
+             " V=" & std_logic'image(Ovf);
+
+      assert Output = x"00000002" report "LSL failed: wrong Output" severity error;
+      assert Zero   = '0'         report "LSL failed: wrong Zero"   severity error;
+      assert Cout   = '0'         report "LSL failed: wrong Cout"   severity error;
+      assert Ovf    = '0'         report "LSL failed: wrong Ovf"    severity error;
+
+      ----------------------------------------------------------------
+      -- 12. Rotate Left: 80000001 rol 1 = 00000003
+      ----------------------------------------------------------------
+      Op <= "1100";
+      A  <= x"80000001";
+      B  <= x"00000000";
+      wait for 100 ns;
+
+      report "ROL: A=" & to_hex_string(A) &
+             " B=" & to_hex_string(B) &
+             " OUT=" & to_hex_string(Output) &
+             " Z=" & std_logic'image(Zero) &
+             " C=" & std_logic'image(Cout) &
+             " V=" & std_logic'image(Ovf);
+
+      assert Output = x"00000003" report "ROL failed: wrong Output" severity error;
+      assert Zero   = '0'         report "ROL failed: wrong Zero"   severity error;
+      assert Cout   = '0'         report "ROL failed: wrong Cout"   severity error;
+      assert Ovf    = '0'         report "ROL failed: wrong Ovf"    severity error;
+
+      ----------------------------------------------------------------
+      -- 13. Rotate Right: 0000000F ror 1 = 80000007
+      ----------------------------------------------------------------
+      Op <= "1101";
+      A  <= x"0000000F";
+      B  <= x"00000000";
+      wait for 100 ns;
+
+      report "ROR: A=" & to_hex_string(A) &
+             " B=" & to_hex_string(B) &
+             " OUT=" & to_hex_string(Output) &
+             " Z=" & std_logic'image(Zero) &
+             " C=" & std_logic'image(Cout) &
+             " V=" & std_logic'image(Ovf);
+
+      assert Output = x"80000007" report "ROR failed: wrong Output" severity error;
+      assert Zero   = '0'         report "ROR failed: wrong Zero"   severity error;
+      assert Cout   = '0'         report "ROR failed: wrong Cout"   severity error;
+      assert Ovf    = '0'         report "ROR failed: wrong Ovf"    severity error;
+
+      report "All ALU tests completed successfully." severity note;
+
+      wait;
+   end process;
+
+END;

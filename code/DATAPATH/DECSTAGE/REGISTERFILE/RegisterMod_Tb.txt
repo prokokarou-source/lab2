@@ -1,0 +1,186 @@
+LIBRARY ieee;
+USE ieee.std_logic_1164.ALL;
+USE ieee.numeric_std.ALL;
+
+ENTITY RegisterMod_Tb IS
+END RegisterMod_Tb;
+
+ARCHITECTURE behavior OF RegisterMod_Tb IS 
+ 
+    COMPONENT RegisterMod
+    PORT(
+         Data : IN  std_logic_vector(31 downto 0);
+         Dout : OUT std_logic_vector(31 downto 0);
+         WE   : IN  std_logic;
+         CLK  : IN  std_logic;
+         RST  : IN  std_logic
+    );
+    END COMPONENT;
+    
+   -- Inputs
+   signal Data : std_logic_vector(31 downto 0) := (others => '0');
+   signal WE   : std_logic := '0';
+   signal CLK  : std_logic := '0';
+   signal RST  : std_logic := '0';
+
+   -- Output
+   signal Dout : std_logic_vector(31 downto 0);
+
+   constant CLK_period : time := 10 ns;
+
+   -- 4-bit σε hex χαρακτήρα
+   function nibble_to_hex(n : std_logic_vector(3 downto 0)) return character is
+   begin
+      case n is
+         when "0000" => return '0';
+         when "0001" => return '1';
+         when "0010" => return '2';
+         when "0011" => return '3';
+         when "0100" => return '4';
+         when "0101" => return '5';
+         when "0110" => return '6';
+         when "0111" => return '7';
+         when "1000" => return '8';
+         when "1001" => return '9';
+         when "1010" => return 'A';
+         when "1011" => return 'B';
+         when "1100" => return 'C';
+         when "1101" => return 'D';
+         when "1110" => return 'E';
+         when "1111" => return 'F';
+         when others => return 'X';
+      end case;
+   end function;
+
+   -- 32-bit vector σε 8ψήφιο hex string
+   function to_hex_string(slv : std_logic_vector(31 downto 0)) return string is
+      variable result : string(1 to 8);
+   begin
+      result(1) := nibble_to_hex(slv(31 downto 28));
+      result(2) := nibble_to_hex(slv(27 downto 24));
+      result(3) := nibble_to_hex(slv(23 downto 20));
+      result(4) := nibble_to_hex(slv(19 downto 16));
+      result(5) := nibble_to_hex(slv(15 downto 12));
+      result(6) := nibble_to_hex(slv(11 downto 8));
+      result(7) := nibble_to_hex(slv(7 downto 4));
+      result(8) := nibble_to_hex(slv(3 downto 0));
+      return result;
+   end function;
+
+BEGIN
+ 
+   uut: RegisterMod
+   PORT MAP (
+      Data => Data,
+      Dout => Dout,
+      WE   => WE,
+      CLK  => CLK,
+      RST  => RST
+   );
+
+   -- Clock process
+   CLK_process : process
+   begin
+      CLK <= '0';
+      wait for CLK_period/2;
+      CLK <= '1';
+      wait for CLK_period/2;
+   end process;
+ 
+   -- Stimulus process
+   stim_proc: process
+   begin
+
+      ----------------------------------------------------------------
+      -- TEST 1: Reset
+      ----------------------------------------------------------------
+      report "TEST 1: Apply Reset";
+      RST  <= '1';
+      WE   <= '0';
+      Data <= x"00000000";
+      wait for CLK_period;
+
+      report "STATE 1: Data=" & to_hex_string(Data) &
+             " Dout=" & to_hex_string(Dout) &
+             " WE=" & std_logic'image(WE) &
+             " RST=" & std_logic'image(RST);
+
+      assert Dout = x"00000000"
+      report "TEST 1 failed: Dout is not zero after reset"
+      severity error;
+
+      ----------------------------------------------------------------
+      -- TEST 2: Write 0000000F
+      ----------------------------------------------------------------
+      report "TEST 2: Write 0000000F";
+      RST  <= '0';
+      WE   <= '1';
+      Data <= x"0000000F";
+      wait for CLK_period;
+
+      report "STATE 2: Data=" & to_hex_string(Data) &
+             " Dout=" & to_hex_string(Dout) &
+             " WE=" & std_logic'image(WE) &
+             " RST=" & std_logic'image(RST);
+
+      assert Dout = x"0000000F"
+      report "TEST 2 failed: Register did not store 0000000F"
+      severity error;
+
+      ----------------------------------------------------------------
+      -- TEST 3: Hold old value when WE=0
+      ----------------------------------------------------------------
+      report "TEST 3: Hold value with WE=0";
+      WE   <= '0';
+      Data <= x"0000FFFF";
+      wait for CLK_period;
+
+      report "STATE 3: Data=" & to_hex_string(Data) &
+             " Dout=" & to_hex_string(Dout) &
+             " WE=" & std_logic'image(WE) &
+             " RST=" & std_logic'image(RST);
+
+      assert Dout = x"0000000F"
+      report "TEST 3 failed: Register changed value while WE=0"
+      severity error;
+
+      ----------------------------------------------------------------
+      -- TEST 4: Write new value 0000FFFF
+      ----------------------------------------------------------------
+      report "TEST 4: Write 0000FFFF";
+      WE   <= '1';
+      Data <= x"0000FFFF";
+      wait for CLK_period;
+
+      report "STATE 4: Data=" & to_hex_string(Data) &
+             " Dout=" & to_hex_string(Dout) &
+             " WE=" & std_logic'image(WE) &
+             " RST=" & std_logic'image(RST);
+
+      assert Dout = x"0000FFFF"
+      report "TEST 4 failed: Register did not store 0000FFFF"
+      severity error;
+
+      ----------------------------------------------------------------
+      -- TEST 5: Reset again
+      ----------------------------------------------------------------
+      report "TEST 5: Apply Reset again";
+      RST <= '1';
+      WE  <= '0';
+      wait for CLK_period;
+
+      report "STATE 5: Data=" & to_hex_string(Data) &
+             " Dout=" & to_hex_string(Dout) &
+             " WE=" & std_logic'image(WE) &
+             " RST=" & std_logic'image(RST);
+
+      assert Dout = x"00000000"
+      report "TEST 5 failed: Dout is not zero after second reset"
+      severity error;
+
+      report "All Register tests completed successfully." severity note;
+
+      wait;
+   end process;
+
+END;

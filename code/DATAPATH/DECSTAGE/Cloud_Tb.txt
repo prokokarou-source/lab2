@@ -1,0 +1,188 @@
+LIBRARY ieee;
+USE ieee.std_logic_1164.ALL;
+USE ieee.numeric_std.ALL;
+
+ENTITY Cloud_Tb IS
+END Cloud_Tb;
+
+ARCHITECTURE behavior OF Cloud_Tb IS
+
+    COMPONENT Cloud
+    PORT(
+         input   : IN  std_logic_vector(15 downto 0);
+         output  : OUT std_logic_vector(31 downto 0);
+         control : IN  std_logic_vector(1 downto 0)
+    );
+    END COMPONENT;
+
+   -- Inputs
+   signal input   : std_logic_vector(15 downto 0) := (others => '0');
+   signal control : std_logic_vector(1 downto 0) := (others => '0');
+
+   -- Output
+   signal output  : std_logic_vector(31 downto 0);
+
+   -- 4-bit nibble to hex char
+   function nibble_to_hex(n : std_logic_vector(3 downto 0)) return character is
+   begin
+      case n is
+         when "0000" => return '0';
+         when "0001" => return '1';
+         when "0010" => return '2';
+         when "0011" => return '3';
+         when "0100" => return '4';
+         when "0101" => return '5';
+         when "0110" => return '6';
+         when "0111" => return '7';
+         when "1000" => return '8';
+         when "1001" => return '9';
+         when "1010" => return 'A';
+         when "1011" => return 'B';
+         when "1100" => return 'C';
+         when "1101" => return 'D';
+         when "1110" => return 'E';
+         when "1111" => return 'F';
+         when others => return 'X';
+      end case;
+   end function;
+
+   -- 16-bit vector to hex string
+   function to_hex16_string(slv : std_logic_vector(15 downto 0)) return string is
+      variable result : string(1 to 4);
+   begin
+      result(1) := nibble_to_hex(slv(15 downto 12));
+      result(2) := nibble_to_hex(slv(11 downto 8));
+      result(3) := nibble_to_hex(slv(7 downto 4));
+      result(4) := nibble_to_hex(slv(3 downto 0));
+      return result;
+   end function;
+
+   -- 32-bit vector to hex string
+   function to_hex32_string(slv : std_logic_vector(31 downto 0)) return string is
+      variable result : string(1 to 8);
+   begin
+      result(1) := nibble_to_hex(slv(31 downto 28));
+      result(2) := nibble_to_hex(slv(27 downto 24));
+      result(3) := nibble_to_hex(slv(23 downto 20));
+      result(4) := nibble_to_hex(slv(19 downto 16));
+      result(5) := nibble_to_hex(slv(15 downto 12));
+      result(6) := nibble_to_hex(slv(11 downto 8));
+      result(7) := nibble_to_hex(slv(7 downto 4));
+      result(8) := nibble_to_hex(slv(3 downto 0));
+      return result;
+   end function;
+
+BEGIN
+
+   uut: Cloud
+   PORT MAP (
+      input   => input,
+      output  => output,
+      control => control
+   );
+
+   stim_proc: process
+   begin
+
+      ----------------------------------------------------------------
+      -- TEST 1: Zero Fill
+      -- input = F234 -> output = 0000F234
+      ----------------------------------------------------------------
+      report "TEST 1: Zero Fill";
+      input   <= x"F234";
+      control <= "00";
+      wait for 10 ns;
+
+      report "STATE 1: input=" & to_hex16_string(input) &
+             " control=00 output=" & to_hex32_string(output);
+
+      assert output = x"0000F234"
+      report "TEST 1 failed: Zero Fill incorrect"
+      severity error;
+
+      ----------------------------------------------------------------
+      -- TEST 2: Sign Extend (positive)
+      -- input = 1234 -> output = 00001234
+      ----------------------------------------------------------------
+      report "TEST 2: Sign Extend positive";
+      input   <= x"1234";
+      control <= "01";
+      wait for 10 ns;
+
+      report "STATE 2: input=" & to_hex16_string(input) &
+             " control=01 output=" & to_hex32_string(output);
+
+      assert output = x"00001234"
+      report "TEST 2 failed: Sign Extend positive incorrect"
+      severity error;
+
+      ----------------------------------------------------------------
+      -- TEST 3: Sign Extend (negative)
+      -- input = F234 -> output = FFFFF234
+      ----------------------------------------------------------------
+      report "TEST 3: Sign Extend negative";
+      input   <= x"F234";
+      control <= "01";
+      wait for 10 ns;
+
+      report "STATE 3: input=" & to_hex16_string(input) &
+             " control=01 output=" & to_hex32_string(output);
+
+      assert output = x"FFFFF234"
+      report "TEST 3 failed: Sign Extend negative incorrect"
+      severity error;
+
+      ----------------------------------------------------------------
+      -- TEST 4: Upper Immediate (Imm << 16)
+      -- input = 1234 -> output = 12340000
+      ----------------------------------------------------------------
+      report "TEST 4: Upper Immediate";
+      input   <= x"1234";
+      control <= "10";
+      wait for 10 ns;
+
+      report "STATE 4: input=" & to_hex16_string(input) &
+             " control=10 output=" & to_hex32_string(output);
+
+      assert output = x"12340000"
+      report "TEST 4 failed: Upper Immediate incorrect"
+      severity error;
+
+      ----------------------------------------------------------------
+      -- TEST 5: Sign Extend and Shift Left by 2 (positive)
+      -- input = 0003 -> output = 0000000C
+      ----------------------------------------------------------------
+      report "TEST 5: Sign Extend and Shift Left by 2 positive";
+      input   <= x"0003";
+      control <= "11";
+      wait for 10 ns;
+
+      report "STATE 5: input=" & to_hex16_string(input) &
+             " control=11 output=" & to_hex32_string(output);
+
+      assert output = x"0000000C"
+      report "TEST 5 failed: Sign Extend and Shift Left by 2 positive incorrect"
+      severity error;
+
+      ----------------------------------------------------------------
+      -- TEST 6: Sign Extend and Shift Left by 2 (negative)
+      -- input = FFFF (-1) -> output = FFFFFFFC
+      ----------------------------------------------------------------
+      report "TEST 6: Sign Extend and Shift Left by 2 negative";
+      input   <= x"FFFF";
+      control <= "11";
+      wait for 10 ns;
+
+      report "STATE 6: input=" & to_hex16_string(input) &
+             " control=11 output=" & to_hex32_string(output);
+
+      assert output = x"FFFFFFFC"
+      report "TEST 6 failed: Sign Extend and Shift Left by 2 negative incorrect"
+      severity error;
+
+      report "All Cloud tests completed successfully." severity note;
+
+      wait;
+   end process;
+
+END;

@@ -1,0 +1,17 @@
+li r1,5
+li r2,5
+li r3,10
+add r1,r4,r3
+sub r4,r5,r1
+and r4,r6,r5
+not r6,r7
+or r1,r8,r2
+sra r7,r9
+sll r8,r10
+srl r10,r11
+rol r10,r12
+ror r12,r13
+lui r14,1
+addi r1,r15,7
+andi r15,r16,3
+ori r16,r17,9
